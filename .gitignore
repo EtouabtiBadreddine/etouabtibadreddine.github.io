@@ -1,2 +1,7 @@
 # CV contains a phone number: keep it off GitHub
 assets/CV_*.pdf
+
+# Local Claude Code skills: not part of the site
+.claude/
+.agents/
+skills-lock.json

@@ -11,8 +11,18 @@ const translations = {
     theme_label: 'Basculer mode clair / sombre',
     menu_label: 'Ouvrir le menu',
     photo_alt: 'Portrait de Badreddine Etouabti',
-    capsule_label: 'Capsule 3D',
-    capsule_hint: 'Faites-la tourner',
+    map_tag: 'Exemple illustratif',
+    map_hint: 'Glisser pour tourner',
+    map_src: 'Rubrique de la notice',
+    map_top: '4 passages les plus proches',
+    map_q_label: 'Essayez une question',
+    map_q1: 'Ibuprofène avec un anticoagulant ?',
+    map_q2: 'Posologie du paracétamol ?',
+    map_q3: 'Qui doit éviter l’ibuprofène ?',
+    map_sec_ind: 'Indications',
+    map_sec_dos: 'Posologie',
+    map_sec_con: 'Contre-indications',
+    map_sec_int: 'Interactions',
     scene_alt: 'Illustration de Badreddine qui code sur son ordinateur dans un salon ensoleillé, à côté d’un petit robot magicien',
     cord_label: 'Tirer la chaînette de la lampe pour passer en mode clair / sombre',
     cord_title: 'Tirez-moi',
@@ -24,9 +34,9 @@ const translations = {
     nav_education: 'Formation',
     nav_contact: 'Contact',
     nav_email: 'M’écrire',
+
     scroll_hint: 'Défiler',
     scroll_label: 'Aller à la section suivante',
-
     hero_status: 'Ouvert aux stages · IA, data &amp; dev en santé',
     hero_title: '<span class="line">Je crée une IA</span> <span class="line">en qui la <em>santé</em></span> <span class="line">peut avoir confiance.</span>',
     hero_lead: 'Je suis Badreddine, élève ingénieur en Ingénierie Digitale &amp; IA pour la Santé. Je transforme des documents médicaux en assistants IA privés et sourcés, avec la rigueur d’un scientifique de laboratoire dans chaque ligne de code.',
@@ -132,6 +142,7 @@ const translations = {
   },
 };
 translations.en.ct_copied = 'Copied!';
+Object.assign(translations.en, { map_sec_ind: 'Indications', map_sec_dos: 'Dosage', map_sec_con: 'Contraindications', map_sec_int: 'Interactions' });
 
 /* ---------- Tag explanations ----------
    Shown in the popover when a project tag is clicked.
@@ -498,134 +509,296 @@ if (tickerAnim) {
   track.addEventListener('mouseleave', () => setRate(1));
 }
 
-/* ---------- 3D capsule (three.js) ---------- */
-(function initCapsule() {
-  const host = document.getElementById('capsule');
+/* ---------- Knowledge map: how a question finds its leaflet passages ----------
+   Canvas 2D with a small 3D projection. Each point is a passage, grouped by
+   leaflet section. A question springs toward its section and the 4 nearest
+   points light up. Illustrative: no real search runs in the browser. */
+(function initKnowledgeMap() {
+  const host = document.getElementById('knowledgeMap');
   const canvas = host.querySelector('canvas');
-  const shadow = host.querySelector('.capsule-shadow');
-  const THREE = window.THREE;
-  let renderer;
-  try {
-    if (!THREE) throw new Error('three.js missing');
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  } catch (e) {
-    host.classList.add('no-webgl');
-    return;
-  }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  renderer.outputEncoding = THREE.sRGBEncoding;
+  const ctx = canvas.getContext('2d');
+  const ui = host.querySelector('.map-ui');
+  const sourceCard = document.getElementById('mapSource');
+  const sourceName = document.getElementById('mapSourceName');
+  const chips = [...host.querySelectorAll('.map-q')];
+  const tr = (key) => translations[lang][key] ?? translations.en[key];
 
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-  const srgb = (hex) => new THREE.Color(hex).convertSRGBToLinear();
-
-  // One capsule half: hemisphere cap + straight wall, drawn by revolving a profile
-  const halfGeo = (radius, length) => {
-    const pts = [];
-    for (let i = 0; i <= 20; i++) {
-      const a = (i / 20) * Math.PI / 2;
-      pts.push(new THREE.Vector2(Math.max(Math.sin(a) * radius, 0.0001), length + Math.cos(a) * radius));
-    }
-    pts.push(new THREE.Vector2(radius, 0));
-    return new THREE.LatheGeometry(pts, 64);
+  // seeded, so the field has the same shape on every visit
+  let seed = 11;
+  const rand = () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let r = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
   };
-  const glossy = (hex, rough) => new THREE.MeshPhysicalMaterial({
-    color: srgb(hex), roughness: rough, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.12, side: THREE.DoubleSide,
+  const spread = () => (rand() + rand() + rand() - 1.5) * 0.66;
+
+  const SECTIONS = [
+    { key: 'map_sec_ind', c: [-1.05, 0.55, 0.15] },
+    { key: 'map_sec_dos', c: [1.05, 0.6, -0.25] },
+    { key: 'map_sec_con', c: [-0.85, -0.6, -0.35] },
+    { key: 'map_sec_int', c: [0.9, -0.55, 0.4] },
+  ];
+  const points = [];
+  SECTIONS.forEach((s, section) => {
+    for (let i = 0; i < 38; i++) {
+      points.push({
+        x: s.c[0] + spread(), y: s.c[1] + spread(), z: s.c[2] + spread(),
+        section, phase: rand() * Math.PI * 2, glow: 0, rank: -1,
+      });
+    }
   });
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  // faint link from each point to its nearest neighbour in the same section
+  const edges = points.map((p) => {
+    let best = null, bestD = Infinity;
+    points.forEach((o) => {
+      if (o === p || o.section !== p.section) return;
+      const d = dist(p, o);
+      if (d < bestD) { bestD = d; best = o; }
+    });
+    return [p, best, bestD];
+  }).filter((e) => e[2] < 0.5); // no long stray lines from outlying points
 
-  const R = 0.82;
-  const capsule = new THREE.Group();
-  const cap = new THREE.Mesh(halfGeo(R * 1.045, 1.25), glossy('#2E5BFF', 0.28));
-  cap.position.y = -0.12;
-  const body = new THREE.Mesh(halfGeo(R, 1.25), glossy('#FBFBF8', 0.38));
-  body.rotation.x = Math.PI;
-  body.position.y = 0.12;
-  capsule.add(cap, body);
+  // camera
+  const IDLE = 0.07, CAM = 4.2;
+  let w = 0, h = 0, cx = 0, cy = 0, scale = 1;
+  let yaw = -0.25, yawVel = IDLE, pitch = 0, pitchTarget = 0, clock = 0;
 
-  const tilt = new THREE.Group(); // pointer tilt wraps the idle spin
-  tilt.add(capsule);
-  tilt.rotation.z = -0.62;
-  scene.add(tilt);
-
-  // small floating beads around the capsule
-  const beads = [
-    { r: 0.2, color: '#2E5BFF', pos: [-1.9, 1.5, -0.6], speed: 1.1 },
-    { r: 0.14, color: '#FFFFFF', pos: [1.85, 1.25, 0.4], speed: 0.8 },
-    { r: 0.26, color: '#C9D5FF', pos: [1.6, -1.7, -0.9], speed: 0.95 },
-    { r: 0.11, color: '#2E5BFF', pos: [-1.5, -1.65, 0.6], speed: 1.3 },
-  ].map((b) => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(b.r, 32, 32), glossy(b.color, 0.3));
-    m.position.set(...b.pos);
-    m.userData = b;
-    scene.add(m);
-    return m;
+  const drifted = (p) => ({
+    x: p.x + Math.sin(clock * 0.5 + p.phase) * 0.02,
+    y: p.y + Math.cos(clock * 0.4 + p.phase) * 0.02,
+    z: p.z,
   });
+  const project = (p) => {
+    const cYaw = Math.cos(yaw), sYaw = Math.sin(yaw), cPitch = Math.cos(pitch), sPitch = Math.sin(pitch);
+    const x1 = p.x * cYaw + p.z * sYaw;
+    const z1 = -p.x * sYaw + p.z * cYaw;
+    const y1 = p.y * cPitch - z1 * sPitch;
+    const z2 = p.y * sPitch + z1 * cPitch;
+    const k = CAM / (CAM - z2);
+    return { x: cx + x1 * scale * k, y: cy - y1 * scale * k, k, depth: Math.max(0, Math.min(1, (z2 + 1.6) / 3.2)) };
+  };
 
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xd9d5c8, 0.75));
-  const key = new THREE.DirectionalLight(0xffffff, 1.15);
-  key.position.set(3, 5, 6);
-  const rim = new THREE.DirectionalLight(0xa9bbff, 0.9);
-  rim.position.set(-5, -1, -4);
-  const fill = new THREE.PointLight(0xffffff, 0.45);
-  fill.position.set(-4, 2, 5);
-  scene.add(key, rim, fill);
+  // question: one point on critically damped springs (x, y, z apart), so a new
+  // click re-targets from wherever it is now, at the speed it already has
+  const q = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, alpha: 0 };
+  const OMEGA = 2 * Math.PI / 0.7;
+  let active = null, arrivedAt = null;
+
+  const startQuestion = () => {
+    // enters from below the field, in view space, whatever the current rotation
+    const vx = 0, vz = 1.1;
+    q.x = vx * Math.cos(yaw) - vz * Math.sin(yaw);
+    q.y = -1.7;
+    q.z = vx * Math.sin(yaw) + vz * Math.cos(yaw);
+    q.vx = q.vy = q.vz = 0;
+    q.alpha = 0;
+  };
+  const showSource = () => {
+    sourceName.dataset.i18n = SECTIONS[active].key;
+    sourceName.innerHTML = tr(SECTIONS[active].key);
+    sourceCard.classList.add('show');
+  };
+  const select = (chip) => {
+    cancelAuto();
+    const section = +chip.dataset.section;
+    if (active === null || active === section) startQuestion();
+    active = section;
+    arrivedAt = null;
+    sourceCard.classList.remove('show');
+    chips.forEach((c) => c.setAttribute('aria-pressed', String(c === chip)));
+    const target = { x: SECTIONS[section].c[0], y: SECTIONS[section].c[1], z: SECTIONS[section].c[2] };
+    points.forEach((p) => { p.rank = -1; });
+    [...points].sort((a, b) => dist(a, target) - dist(b, target)).slice(0, 4).forEach((p, i) => { p.rank = i; });
+    if (reduceMotion) {
+      Object.assign(q, target, { alpha: 1 });
+      points.forEach((p) => { p.glow = p.rank >= 0 ? 1 : 0; });
+      arrivedAt = 0;
+      showSource();
+      render();
+    }
+  };
+
+  const update = (dt) => {
+    clock += dt;
+    if (!dragging) {
+      yawVel += (IDLE - yawVel) * (1 - Math.exp(-1.5 * dt));
+      yaw += yawVel * dt;
+    }
+    pitch += (pitchTarget - pitch) * (1 - Math.exp(-6 * dt));
+    if (active === null) return;
+    const c = SECTIONS[active].c;
+    ['x', 'y', 'z'].forEach((axis, i) => {
+      const v = 'v' + axis;
+      q[v] += (OMEGA * OMEGA * (c[i] - q[axis]) - 2 * OMEGA * q[v]) * dt;
+      q[axis] += q[v] * dt;
+    });
+    q.alpha += (1 - q.alpha) * (1 - Math.exp(-10 * dt));
+    if (arrivedAt === null && Math.hypot(c[0] - q.x, c[1] - q.y, c[2] - q.z) < 0.12) {
+      arrivedAt = clock;
+      showSource();
+    }
+    points.forEach((p) => {
+      const on = arrivedAt !== null && p.rank >= 0 && clock > arrivedAt + p.rank * 0.09;
+      p.glow += ((on ? 1 : 0) - p.glow) * (1 - Math.exp(-(on ? 9 : 14) * dt));
+    });
+  };
+
+  function render() {
+    if (!w) return;
+    ctx.clearRect(0, 0, w, h);
+
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(143, 167, 255, .2)';
+    ctx.beginPath();
+    edges.forEach(([a, b]) => {
+      const pa = project(drifted(a)), pb = project(drifted(b));
+      ctx.moveTo(pa.x, pa.y);
+      ctx.lineTo(pb.x, pb.y);
+    });
+    ctx.stroke();
+
+    const drawn = points.map((p) => ({ p, s: project(drifted(p)) })).sort((a, b) => a.s.depth - b.s.depth);
+    const qs = project(q);
+
+    // links grow from the question out to each passage
+    if (active !== null) {
+      ctx.lineWidth = 1.4;
+      drawn.forEach(({ p, s }) => {
+        if (p.glow < 0.01) return;
+        ctx.strokeStyle = `rgba(200, 214, 255, ${0.8 * p.glow})`;
+        ctx.beginPath();
+        ctx.moveTo(qs.x, qs.y);
+        ctx.lineTo(qs.x + (s.x - qs.x) * p.glow, qs.y + (s.y - qs.y) * p.glow);
+        ctx.stroke();
+      });
+    }
+
+    drawn.forEach(({ p, s }) => {
+      const r = (1.5 + s.depth * 2) * s.k;
+      const base = Math.min(1, 0.4 + s.depth * 0.5 + (p.section === active ? 0.15 : 0));
+      if (p.glow > 0.01) {
+        ctx.fillStyle = `rgba(143, 167, 255, ${0.22 * p.glow})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, r + 9 * p.glow, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = p.glow > 0.01
+        ? `rgba(${143 + 112 * p.glow}, ${167 + 88 * p.glow}, 255, ${base + (1 - base) * p.glow})`
+        : `rgba(143, 167, 255, ${base})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, r + 1.6 * p.glow, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // section names sit above their cluster and turn with it
+    ctx.font = '500 10.5px "Geist Mono", ui-monospace, monospace';
+    ctx.textAlign = 'center';
+    SECTIONS.forEach((sec, i) => {
+      const s = project({ x: sec.c[0], y: sec.c[1] + 0.62, z: sec.c[2] });
+      ctx.fillStyle = `rgba(255, 255, 255, ${i === active ? 1 : 0.45 + s.depth * 0.3})`;
+      ctx.fillText(tr(sec.key).toUpperCase(), s.x, s.y);
+    });
+
+    if (active !== null && q.alpha > 0.01) {
+      ctx.fillStyle = `rgba(46, 91, 255, ${0.35 * q.alpha})`;
+      ctx.beginPath();
+      ctx.arc(qs.x, qs.y, 15 * qs.k, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(255, 255, 255, ${q.alpha})`;
+      ctx.beginPath();
+      ctx.arc(qs.x, qs.y, 5.5 * qs.k, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 
   const resize = () => {
-    const w = host.clientWidth, h = host.clientHeight;
+    w = host.clientWidth; h = host.clientHeight;
     if (!w || !h) return;
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
-    camera.position.set(0, 0, w / h < 0.95 ? 13 : 11.5);
-    camera.updateProjectionMatrix();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // fit the field in the space left above the questions
+    const top = 48, free = h - ui.offsetHeight - 16 - top;
+    cx = w / 2;
+    cy = top + free / 2 + 8;
+    scale = Math.min(w / 3.7, free / 3.3);
     render();
   };
 
-  // pointer: tilt toward the cursor, drag to spin (mouse / pen only, touch keeps scrolling)
-  const target = { x: 0, y: 0 };
-  let spin = 0.0035, dragging = false, lastX = 0;
-  host.addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'touch') return;
-    const r = host.getBoundingClientRect();
-    target.x = ((e.clientX - r.left) / r.width - 0.5) * 2;
-    target.y = ((e.clientY - r.top) / r.height - 0.5) * 2;
-    if (dragging) { spin += (e.clientX - lastX) * 0.0009; lastX = e.clientX; }
-  });
-  host.addEventListener('pointerleave', () => { target.x = 0; target.y = 0; dragging = false; });
-  canvas.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'touch') return;
-    dragging = true; lastX = e.clientX;
-  });
-  window.addEventListener('pointerup', () => { dragging = false; });
-
-  const clock = new THREE.Clock();
-  function render() {
-    const t = clock.getElapsedTime();
-    if (!reduceMotion) {
-      capsule.rotation.y += spin;
-      spin += (0.0035 - spin) * 0.03; // ease back to idle speed after a drag
-      const float = Math.sin(t * 1.1) * 0.12;
-      tilt.position.y = float;
-      tilt.rotation.x += (target.y * 0.35 - tilt.rotation.x) * 0.06;
-      tilt.rotation.y += (target.x * 0.45 - tilt.rotation.y) * 0.06;
-      beads.forEach((b) => { b.position.y = b.userData.pos[1] + Math.sin(t * b.userData.speed + b.userData.pos[0]) * 0.15; });
-      // shadow shrinks and fades as the capsule floats up
-      shadow.style.transform = `translateX(-50%) scale(${1 - float * 0.8})`;
-      shadow.style.opacity = String(0.85 - float * 1.2);
+  // drag: the field follows the pointer 1:1, then carries the release speed.
+  // pan-y in the CSS leaves vertical swipes to the page, so phones still scroll.
+  let dragging = false, samples = [];
+  const radPerPx = () => 2.4 / w;
+  const endDrag = (keepSpeed) => {
+    if (!dragging) return;
+    dragging = false;
+    const now = performance.now();
+    const recent = samples.filter((s) => now - s.t < 100);
+    yawVel = 0;
+    if (keepSpeed && recent.length > 1 && now - recent[recent.length - 1].t < 60) {
+      const first = recent[0], last = recent[recent.length - 1];
+      const speed = (last.x - first.x) / Math.max(last.t - first.t, 1) * 1000 * radPerPx();
+      yawVel = Math.max(-6, Math.min(6, speed));
     }
-    renderer.render(scene, camera);
-  }
+  };
+  canvas.addEventListener('pointerdown', (e) => {
+    cancelAuto();
+    dragging = true;
+    yawVel = 0;
+    samples = [{ x: e.clientX, t: performance.now() }];
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    yaw += (e.clientX - samples[samples.length - 1].x) * radPerPx();
+    samples.push({ x: e.clientX, t: performance.now() });
+    if (samples.length > 12) samples.shift();
+    if (reduceMotion) render();
+  });
+  canvas.addEventListener('pointerup', () => endDrag(true));
+  canvas.addEventListener('pointercancel', () => endDrag(false));
+  // mouse / pen: the field leans slightly toward the cursor
+  host.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch' || reduceMotion) return;
+    const r = host.getBoundingClientRect();
+    pitchTarget = ((e.clientY - r.top) / r.height - 0.5) * 0.3;
+  });
+  host.addEventListener('pointerleave', () => { pitchTarget = 0; });
 
-  let running = false, frame = 0;
-  const loop = () => { render(); frame = requestAnimationFrame(loop); };
+  chips.forEach((chip) => chip.addEventListener('click', () => select(chip)));
+  langBtn.addEventListener('click', () => { resize(); });
+
+  // first question plays once, the first time the card is on screen
+  let autoTimer = 0, autoDone = false;
+  function cancelAuto() { autoDone = true; clearTimeout(autoTimer); }
+
+  let running = false, frame = 0, last = 0;
+  const loop = (now) => {
+    update(Math.min((now - last) / 1000, 1 / 30));
+    last = now;
+    render();
+    frame = requestAnimationFrame(loop);
+  };
   const setRunning = (on) => {
     if (reduceMotion || on === running) return;
     running = on;
-    if (on) frame = requestAnimationFrame(loop);
+    if (on) { last = performance.now(); frame = requestAnimationFrame(loop); }
     else cancelAnimationFrame(frame);
   };
   new ResizeObserver(resize).observe(host);
-  new IntersectionObserver(([entry]) => setRunning(entry.isIntersecting)).observe(host);
+  new ResizeObserver(resize).observe(ui);
+  new IntersectionObserver(([entry]) => {
+    setRunning(entry.isIntersecting);
+    if (entry.isIntersecting && !autoDone) {
+      autoDone = true;
+      autoTimer = setTimeout(() => select(chips[0]), reduceMotion ? 0 : 1400);
+    }
+  }).observe(host);
   document.addEventListener('visibilitychange', () => setRunning(!document.hidden && host.getBoundingClientRect().bottom > 0));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
   resize();
 })();
 
@@ -825,7 +998,7 @@ if (motion) {
   gsap.from('.scene', { autoAlpha: 0, duration: 1.6, ease: 'power2.out', delay: 0.1 });
   gsap.from('.scroll-cue', { y: 12, autoAlpha: 0, duration: 0.8, ease: easeOut, delay: 1.1 });
 
-  // Intro (capsule section): now second on the page, so it plays when scrolled into view
+  // Intro (headline + knowledge map): second on the page, so it plays when scrolled into view
   const heroWords = heroTitle.querySelectorAll('.w');
   gsap.set(heroTitle, { autoAlpha: 1 });
   const intro = gsap.timeline({ scrollTrigger: { trigger: '.hero', start: 'top 70%', once: true } });
@@ -847,6 +1020,32 @@ if (motion) {
     x: 48, autoAlpha: 0, duration: 0.9, ease: easeOut, stagger: 0.12, clearProps: 'transform',
     scrollTrigger: { trigger: '.steps', start: 'top 85%', once: true },
   });
+
+  // Chat demo: a short "thinking" pause, then the answer types itself out, then the source
+  const chatA = document.querySelector('.chat-a');
+  const chatSrc = document.querySelector('.chat-src');
+  let typing = null;
+  const finishChat = () => {
+    if (typing) { typing.kill(); typing = null; }
+    chatA.classList.remove('is-thinking', 'is-typing');
+    gsap.set([chatA, chatSrc], { autoAlpha: 1, y: 0 });
+  };
+  ScrollTrigger.create({
+    trigger: '.chat', start: 'top 85%', once: true,
+    onEnter: () => {
+      const full = chatA.textContent;
+      const o = { n: 0 };
+      chatA.textContent = '';
+      chatA.classList.add('is-thinking');
+      gsap.set(chatA, { autoAlpha: 1 });
+      typing = gsap.timeline({ delay: 0.6, onComplete: finishChat })
+        .call(() => chatA.classList.replace('is-thinking', 'is-typing'), null, 1.1)
+        .to(o, { n: full.length, duration: full.length * 0.022, ease: 'none', onUpdate: () => { chatA.textContent = full.slice(0, Math.round(o.n)); } })
+        .fromTo(chatSrc, { autoAlpha: 0, y: 8 }, { autoAlpha: 1, y: 0, duration: 0.6, ease: easeOut }, '+=0.2');
+    },
+  });
+  // switching language mid-answer: show the translated answer in full
+  langBtn.addEventListener('click', () => { if (typing) finishChat(); });
 
   // Project cards stagger
   gsap.from('.project', {

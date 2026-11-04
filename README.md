@@ -14,5 +14,5 @@ over official drug leaflets that runs on a local LLM so patient data never leave
 
 ---
 
-Plain HTML, CSS and JavaScript, no build step. Animations with GSAP, 3D capsule and avatar with three.js.
+Plain HTML, CSS and JavaScript, no build step. Animations with GSAP, interactive knowledge map on a 2D canvas.
 English / French, light / dark mode.

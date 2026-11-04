@@ -183,7 +183,7 @@
       </a>
     </section>
 
-    <!-- 2. INTRO — capsule + headline -->
+    <!-- 2. INTRO — headline + knowledge map -->
     <section class="hero" id="intro">
       <div class="container hero-grid">
         <div class="hero-copy">
@@ -203,11 +203,22 @@
             <li data-i18n="meta_langs">Arabic · French · English</li>
           </ul>
         </div>
-        <div class="hero-visual hero-anim" data-hero="visual" id="capsule">
-          <canvas role="img" aria-label="3D capsule" data-i18n-attr="aria-label:capsule_label"></canvas>
-          <div class="capsule-shadow" aria-hidden="true"></div>
-          <div class="capsule-fallback" aria-hidden="true"></div>
-          <span class="capsule-badge" aria-hidden="true"><span class="badge-dot"></span><span data-i18n="capsule_hint">Drag to spin</span></span>
+        <div class="hero-visual hero-anim" data-hero="visual" id="knowledgeMap">
+          <canvas aria-hidden="true"></canvas>
+          <p class="map-tag label" data-i18n="map_tag">Illustrative example</p>
+          <p class="map-hint label" data-i18n="map_hint">Drag to turn</p>
+          <div class="map-ui">
+            <div class="map-source" id="mapSource" aria-live="polite">
+              <span class="label" data-i18n="map_src">Leaflet section</span>
+              <strong id="mapSourceName"></strong>
+              <span class="map-top" data-i18n="map_top">Top 4 closest passages</span>
+            </div>
+            <div class="map-questions" role="group" aria-label="Try a question" data-i18n-attr="aria-label:map_q_label">
+              <button class="map-q" type="button" data-section="3" aria-pressed="false" data-i18n="map_q1">Ibuprofen with an anticoagulant?</button>
+              <button class="map-q" type="button" data-section="1" aria-pressed="false" data-i18n="map_q2">Paracetamol dosage?</button>
+              <button class="map-q" type="button" data-section="2" aria-pressed="false" data-i18n="map_q3">Who should avoid ibuprofen?</button>
+            </div>
+          </div>
         </div>
       </div>
     </section>
@@ -472,7 +483,6 @@
     </section>
   </main>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>

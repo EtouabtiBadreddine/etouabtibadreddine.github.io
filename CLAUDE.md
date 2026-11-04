@@ -43,9 +43,9 @@ Section padding 120px vertical (96 tablet, 72 phone).
    to every line of code."; buttons "See my work ↓" (accent → #work) and "Get in touch"
    (outlined → #contact); meta row with top border: CASABLANCA, MOROCCO · SUPTECH SANTÉ ·
    YEAR 2 · ARABIC · FRENCH · ENGLISH.
-   Right: 3D capsule, 600px tall (460 tablet, 340 phone), radius 28px, iframe of
-   https://my.spline.design/portfolioherocapsule-sdojBWhk1ChK6NFJqZWGPM1n/
-   (or `<spline-viewer>`). Its own background is #F2F1EC, so on dark mode it reads as a card.
+   Right: interactive knowledge map (canvas 2D, no three.js), 600px tall (460 tablet, 560 phone),
+   radius 28px, deep background. Leaflet passages as points grouped by section; clicking a question
+   lights its 4 nearest points. Labelled "Illustrative example"; shows section names only, no medical claims.
 3. **Keyword ticker** — surface band with top/bottom borders, endless horizontal scroll,
    28px words separated by accent dots: Retrieval-augmented generation, Local LLMs,
    Medical data, Python, Flask, Django, Embeddings, Quality control, Machine learning.
