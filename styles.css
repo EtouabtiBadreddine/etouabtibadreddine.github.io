@@ -599,6 +599,11 @@ html[lang="fr"]:not(.i18n-ready) body { visibility: hidden; }
   font-family: var(--font-mono); font-size: 20px; font-weight: 500;
 }
 .org-mark img { width: 60%; height: 60%; object-fit: contain; }
+/* real logos sit on a white tile so their own colours read the same in light and dark mode */
+.org-mark.has-logo { background: #fff; border: 1px solid var(--line); overflow: hidden; }
+.org-mark.has-logo img { width: 74%; height: 74%; }
+.org-mark.is-wordmark img { width: 86%; }
+.org-marks { display: flex; flex-direction: column; gap: 8px; }
 .entry-main h3 { font-size: 22px; }
 .org { color: var(--accent); margin-top: 4px; font-size: 15px; }
 .entry-meta {
