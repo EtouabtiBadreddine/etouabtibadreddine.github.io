@@ -82,6 +82,7 @@ const translations = {
     tag_roles: 'Rôles',
     p3_org: 'Université Cadi Ayyad',
     p3_t: 'Qualité de l’eau des puits, Oualidia',
+    p2_img: 'Le bâtiment du campus de Suptech Santé à Mohammedia',
     p3_img: 'Une main gantée remplit un tube à essai avec l’eau d’un ruisseau, pour l’analyser',
     p3_d: 'Projet de fin d’études : analyse physico-chimique de l’eau de puits, comparée aux normes marocaines de potabilité.',
     tag_lab: 'Analyse en labo',
