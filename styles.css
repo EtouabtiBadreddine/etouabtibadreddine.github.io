@@ -367,6 +367,10 @@ html[lang="fr"]:not(.i18n-ready) body { visibility: hidden; }
 }
 .featured-main { display: flex; flex-direction: column; gap: 22px; }
 .featured-title { font-size: 44px; line-height: 1.05; letter-spacing: -0.035em; }
+/* app icon beside the project name */
+.featured-head { display: flex; align-items: center; gap: 16px; }
+.featured-logo { flex: none; width: 60px; height: 60px; border-radius: 16px; }
+.featured-logo img { width: 80%; height: 80%; }
 .highlights { display: flex; flex-direction: column; gap: 16px; }
 .highlights li { position: relative; padding-left: 22px; display: flex; flex-direction: column; gap: 2px; font-size: 15px; }
 .highlights li::before {
@@ -415,6 +419,7 @@ html[lang="fr"]:not(.i18n-ready) body { visibility: hidden; }
   .featured { padding: 22px; border-radius: 22px; }
   .featured-panel { padding: 18px; }
   .featured-title { font-size: 34px; }
+  .featured-logo { width: 48px; height: 48px; border-radius: 13px; }
   .step-note { display: none; }
   .step { grid-template-columns: 30px 1fr; }
 }
