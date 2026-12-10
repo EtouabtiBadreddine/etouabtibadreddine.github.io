@@ -432,6 +432,12 @@ html[lang="fr"]:not(.i18n-ready) body { visibility: hidden; }
   transition: box-shadow .4s var(--ease), border-color .3s;
 }
 .project .icon-tile { margin-bottom: 8px; }
+/* photo across the top of a project card, in place of the icon tile */
+.project-cover {
+  display: block; width: calc(100% + 64px); max-width: none; height: 168px; margin: -32px -32px 8px;
+  object-fit: cover; object-position: 50% 60%;
+  border-radius: 23px 23px 0 0; border-bottom: 1px solid var(--line);
+}
 .project p:not(.label) { font-size: 15px; }
 .project .tags { margin-top: auto; padding-top: 8px; }
 .project:hover { box-shadow: var(--glow); border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); }
