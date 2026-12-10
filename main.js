@@ -9,6 +9,8 @@ const translations = {
     doc_title: 'Badreddine Etouabti — IA, data &amp; dev pour la santé',
     doc_desc: 'Portfolio de Badreddine Etouabti (Etouabti Badreddine), élève ingénieur en Digital &amp; IA pour la santé à Casablanca. Je crée des assistants IA privés et sourcés pour la santé.',
     theme_label: 'Basculer mode clair / sombre',
+    mode_light: 'Mode clair',
+    mode_dark: 'Mode sombre',
     menu_label: 'Ouvrir le menu',
     photo_alt: 'Portrait de Badreddine Etouabti',
     map_tag: 'Exemple illustratif',
@@ -821,14 +823,14 @@ if (tickerAnim) {
 })();
 
 /* ---------- Lamp cord: pull it down to switch light / dark ----------
-   Distances are in image pixels (the SVG viewBox is the 1254px picture). */
+   Distances are in image pixels (the SVG viewBox is the 1672 x 941 picture). */
 (function initLampCord() {
   const btn = document.getElementById('lampCord');
   const cord = document.getElementById('cord');
   const line = document.getElementById('cordLine');
   const bead = document.getElementById('cordBead');
   if (!btn || !cord) return;
-  const REST = 334, MAX = 60, TRIGGER = 18;
+  const REST = 266, MAX = 60, TRIGGER = 18;
   let pull = 0, raf = 0, startY = 0, scale = 1, maxPull = 0, dragging = false, skipClick = false;
 
   const setPull = (p) => {
@@ -854,7 +856,7 @@ if (tickerAnim) {
   btn.addEventListener('pointerdown', (e) => {
     cancelAnimationFrame(raf);
     dragging = true; maxPull = 0; startY = e.clientY;
-    scale = 1254 / btn.parentElement.getBoundingClientRect().width;
+    scale = 1672 / btn.parentElement.getBoundingClientRect().width;
     btn.setPointerCapture(e.pointerId);
     cord.classList.add('is-pulling');
   });

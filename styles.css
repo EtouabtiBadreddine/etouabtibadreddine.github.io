@@ -482,6 +482,9 @@ html[lang="fr"]:not(.i18n-ready) body { visibility: hidden; }
   transform: perspective(1200px) rotateY(calc(var(--px, 0) * 5deg)) rotateX(calc(var(--py, 0) * -5deg));
   transition: transform .7s var(--ease);
 }
+/* the wide 1672 x 941 picture fills the card's height; 60% of its width (between the lamp
+   and Badreddine) sits at the card's centre, so lamp, man and robot stay in frame */
+.scene-art { position: absolute; top: 0; left: 50%; height: 100%; aspect-ratio: 1672 / 941; transform: translateX(-60%); }
 .scene-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity .6s var(--ease); }
 .scene-night { opacity: 0; }
 :root[data-theme="dark"] .scene-night { opacity: 1; }
@@ -496,23 +499,23 @@ html[lang="fr"]:not(.i18n-ready) body { visibility: hidden; }
 /* live layer over the picture (viewBox = image pixels) */
 .scene-fx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; overflow: visible; }
 .cord-line { stroke: #4B4540; stroke-width: 2.6; stroke-linecap: round; }
-.cord { transform-box: view-box; transform-origin: 382px 244px; animation: sway 4s ease-in-out infinite; }
+.cord { transform-box: view-box; transform-origin: 821px 206px; animation: sway 4s ease-in-out infinite; }
 .cord.is-pulling { animation: none; }
 @keyframes sway { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg); } }
 .eye { transform-box: fill-box; transform-origin: center; animation: blink 5s infinite; }
 .eye + .eye { animation-delay: .02s; }
 @keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.12); } }
-/* hit area around the bead (382 / 351 in image px), taller so it can be dragged down */
+/* hit area around the chain and bead (821 / 280 in image px), at least 44 x 48 */
 .lamp-cord {
-  position: absolute; z-index: 3; left: 30.46%; top: 24.5%; width: 6.5%; height: 10%;
+  position: absolute; z-index: 3; left: 49.1%; top: 22%; width: max(4%, 44px); height: max(10%, 48px);
   transform: translateX(-50%); padding: 0; border: 0; border-radius: 40px; background: none;
   cursor: grab; touch-action: none;
 }
 .lamp-cord:active { cursor: grabbing; }
 .lamp-cord:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* twinkles around the wand's star (star sits at ~48% / 67% of the image) */
-.sparkles { position: absolute; left: 48.2%; top: 67.4%; z-index: 1; }
+/* twinkles around the wand's star (star sits at ~59% / 70% of the image) */
+.sparkles { position: absolute; left: 59.4%; top: 69.7%; z-index: 1; }
 .sparkles i {
   position: absolute; width: 6px; height: 6px; margin: -3px; border-radius: 50%;
   background: radial-gradient(circle, #FFF6C8 0 30%, rgba(255, 214, 102, .7) 45%, transparent 70%);
@@ -648,4 +651,72 @@ html[lang="fr"]:not(.i18n-ready) body { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* light / dark switch: a pill with a sliding knob, sun by day, moon by night */
+.mode-switch {
+  --ms-w: 112px; --ms-h: 40px; --ms-knob: 32px; --ms-pad: 4px;
+  position: relative; display: inline-flex; align-items: center;
+  width: var(--ms-w); height: var(--ms-h); padding: 0; border: 0; border-radius: 100px;
+  background: #ECEDEF; color: #5B6170;
+  box-shadow: inset 2px 2px 4px rgba(15, 17, 21, .14), inset -2px -2px 4px rgba(255, 255, 255, .95), 0 0 0 1px rgba(15, 17, 21, .06);
+  transition: background-color .35s var(--ease), box-shadow .35s var(--ease);
+}
+.ms-label {
+  position: absolute; top: 50%; translate: 0 -50%;
+  width: calc(var(--ms-w) - var(--ms-knob) - 3 * var(--ms-pad));
+  font-size: 11px; font-weight: 600; line-height: 1.05; text-align: center;
+  transition: opacity .25s var(--ease);
+}
+.ms-label-light { left: calc(var(--ms-pad) + 2px); }
+.ms-label-dark { right: calc(var(--ms-pad) + 2px); opacity: 0; color: #D3D7DE; }
+.ms-knob {
+  position: absolute; top: var(--ms-pad); left: var(--ms-pad);
+  display: grid; place-items: center;
+  width: var(--ms-knob); height: var(--ms-knob); border-radius: 50%;
+  background: linear-gradient(145deg, #FAFAFB, #E6E7EA);
+  box-shadow: 0 2px 5px rgba(15, 17, 21, .22), inset 0 1px 0 #fff;
+  transform: translateX(calc(var(--ms-w) - var(--ms-knob) - 2 * var(--ms-pad)));
+  transition: transform .4s cubic-bezier(.3, 1.2, .5, 1);
+}
+.ms-knob svg {
+  grid-area: 1 / 1; width: 20px; height: 20px;
+  fill: none; stroke: #9298A3; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;
+  transition: opacity .25s var(--ease), transform .4s var(--ease);
+}
+.ms-moon, .ms-star { opacity: 0; }
+.ms-moon { transform: rotate(-40deg); }
+.ms-star { fill: #9298A3; stroke: none; }
+.mode-switch:hover .ms-knob { box-shadow: 0 3px 8px rgba(15, 17, 21, .26), inset 0 1px 0 #fff; }
+.mode-switch:active .ms-knob { scale: .94; }
+.mode-switch:focus-visible { border-radius: 100px; }
+/* night: dark track, knob on the left, moon and stars */
+:root[data-theme="dark"] .mode-switch {
+  background: #2A2E37;
+  box-shadow: inset 2px 2px 5px rgba(0, 0, 0, .55), inset -1px -1px 3px rgba(255, 255, 255, .06), 0 0 0 1px rgba(238, 240, 244, .1);
+}
+:root[data-theme="dark"] .ms-knob { transform: translateX(0); }
+:root[data-theme="dark"] .ms-label-light { opacity: 0; }
+:root[data-theme="dark"] .ms-label-dark { opacity: 1; }
+:root[data-theme="dark"] .ms-sun { opacity: 0; transform: rotate(40deg); }
+:root[data-theme="dark"] :is(.ms-moon, .ms-moon .ms-star) { opacity: 1; transform: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .mode-switch {
+    background: #2A2E37;
+    box-shadow: inset 2px 2px 5px rgba(0, 0, 0, .55), inset -1px -1px 3px rgba(255, 255, 255, .06), 0 0 0 1px rgba(238, 240, 244, .1);
+  }
+  :root:not([data-theme="light"]) .ms-knob { transform: translateX(0); }
+  :root:not([data-theme="light"]) .ms-label-light { opacity: 0; }
+  :root:not([data-theme="light"]) .ms-label-dark { opacity: 1; }
+  :root:not([data-theme="light"]) .ms-sun { opacity: 0; transform: rotate(40deg); }
+  :root:not([data-theme="light"]) :is(.ms-moon, .ms-moon .ms-star) { opacity: 1; transform: none; }
+}
+/* phones: just the pill, no words */
+@media (max-width: 480px) {
+  .mode-switch { --ms-w: 64px; --ms-h: 36px; --ms-knob: 28px; }
+  .ms-label { display: none; }
+  .ms-knob svg { width: 18px; height: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mode-switch, .ms-knob, .ms-knob svg, .ms-label { transition: none; }
 }
