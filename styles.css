@@ -472,13 +472,22 @@ html[lang="fr"]:not(.i18n-ready) body { visibility: hidden; }
 .about-copy h2 { margin-bottom: 4px; }
 .about-copy .signature { margin-top: 8px; }
 
-/* scene: the whole square picture as a card, as tall as the text column.
+/* scene: the square picture, as tall as the text column, with no card edge:
+   its sides fade into the page background so it melts into the site in both themes.
    Tilts toward the cursor (--px / --py set by main.js). */
 .scene {
   position: relative; align-self: stretch; justify-self: end;
   aspect-ratio: 1; height: 100%; max-width: 100%;
-  border-radius: 28px; overflow: hidden; border: 1px solid var(--line);
-  box-shadow: var(--shadow);
+  overflow: hidden;
+  --fade: 14%;
+  -webkit-mask-image:
+    linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent),
+    linear-gradient(to bottom, transparent, #000 6%, #000 calc(100% - var(--fade)), transparent);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent),
+    linear-gradient(to bottom, transparent, #000 6%, #000 calc(100% - var(--fade)), transparent);
+  mask-composite: intersect;
   transform: perspective(1200px) rotateY(calc(var(--px, 0) * 5deg)) rotateX(calc(var(--py, 0) * -5deg));
   transition: transform .7s var(--ease);
 }
@@ -563,7 +572,7 @@ html[lang="fr"]:not(.i18n-ready) body { visibility: hidden; }
   .stats { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 640px) {
-  .scene { border-radius: 22px; }
+  .scene { --fade: 10%; }
   .stats { grid-template-columns: 1fr; gap: 10px; }
   .stat { padding: 18px; }
   .stat-num { font-size: 40px; }
